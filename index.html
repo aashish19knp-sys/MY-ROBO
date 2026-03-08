@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal AI Chat</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        gemini: {
+                            bg: '#131314',
+                            sidebar: '#1e1f20',
+                            input: '#1e1f20',
+                            hover: '#282a2c',
+                            text: '#e3e3e3',
+                            muted: '#c4c7c5'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #4a4d51; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #5f6368; }
+
+        /* Markdown Styles */
+        .markdown-body p { margin-bottom: 1em; line-height: 1.6; }
+        .markdown-body pre { background-color: #1e1f20; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; margin-bottom: 1em; border: 1px solid #3c4043; }
+        .markdown-body code { font-family: monospace; background-color: #1e1f20; padding: 0.2em 0.4em; border-radius: 0.25rem; font-size: 0.9em; }
+        .markdown-body pre code { background-color: transparent; padding: 0; }
+        .markdown-body ul { list-style-type: disc; margin-left: 1.5rem; margin-bottom: 1em; }
+        .markdown-body ol { list-style-type: decimal; margin-left: 1.5rem; margin-bottom: 1em; }
+        .markdown-body a { color: #8ab4f8; text-decoration: underline; }
+        
+        /* Loading Animation */
+        .dot-flashing {
+            position: relative; width: 6px; height: 6px; border-radius: 3px; background-color: #c4c7c5; color: #c4c7c5;
+            animation: dot-flashing 1s infinite linear alternate; animation-delay: 0.5s;
+        }
+        .dot-flashing::before, .dot-flashing::after {
+            content: ''; display: inline-block; position: absolute; top: 0;
+            width: 6px; height: 6px; border-radius: 3px; background-color: #c4c7c5; color: #c4c7c5;
+            animation: dot-flashing 1s infinite alternate;
+        }
+        .dot-flashing::before { left: -12px; animation-delay: 0s; }
+        .dot-flashing::after { left: 12px; animation-delay: 1s; }
+        @keyframes dot-flashing {
+            0% { background-color: #c4c7c5; }
+            50%, 100% { background-color: rgba(196, 199, 197, 0.2); }
+        }
+    </style>
+</head>
+<body class="bg-gemini-bg text-gemini-text h-screen w-screen overflow-hidden flex font-sans selection:bg-blue-500/30">
+
+    <div id="mobile-overlay" class="fixed inset-0 bg-black/50 z-20 hidden md:hidden" onclick="toggleSidebar()"></div>
+
+    <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-30 w-72 bg-gemini-sidebar transform -translate-x-full md:translate-x-0 transition-transform duration-300 flex flex-col h-full border-r border-gray-800/50">
+        <div class="p-4">
+            <button onclick="createNewChat()" class="w-full flex items-center gap-2 bg-gemini-bg hover:bg-gemini-hover text-sm font-medium py-3 px-4 rounded-full transition-colors border border-gray-700/50">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+                New chat
+            </button>
+        </div>
+        
+        <div class="flex-1 overflow-y-auto px-3 py-2 space-y-1" id="chat-list">
+            </div>
+
+        <div class="p-4 border-t border-gray-800/50">
+            <button onclick="openSettings()" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-gemini-hover transition-colors text-sm text-gemini-muted">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                Settings
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-full min-w-0 relative">
+        <header class="md:hidden flex items-center justify-between p-4 bg-gemini-bg sticky top-0 z-10">
+            <button onclick="toggleSidebar()" class="p-2 -ml-2 text-gemini-muted hover:text-white hover:bg-gemini-hover rounded-full">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <span class="font-medium text-lg">Universal AI</span>
+            <div class="w-8"></div> </header>
+
+        <div id="chat-container" class="flex-1 overflow-y-auto p-4 md:p-8 flex flex-col scroll-smooth">
+            <div id="welcome-screen" class="flex-1 flex flex-col items-center justify-center text-center max-w-2xl mx-auto space-y-6">
+                <h1 class="text-5xl font-semibold bg-gradient-to-r from-blue-400 via-purple-400 to-red-400 bg-clip-text text-transparent pb-2">Hello there.</h1>
+                <p class="text-xl text-gemini-muted">How can I help you today?</p>
+                <div id="missing-key-warning" class="hidden bg-red-900/20 border border-red-500/50 text-red-200 px-4 py-3 rounded-xl mt-8">
+                    Please configure your OpenRouter API Key in settings to start chatting.
+                </div>
+            </div>
+            
+            <div id="messages-wrapper" class="w-full max-w-3xl mx-auto space-y-8 pb-4">
+                </div>
+            
+            <div id="loading-indicator" class="hidden w-full max-w-3xl mx-auto pt-4 pb-8">
+                <div class="flex gap-4">
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-blue-600/20 text-blue-400">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                    </div>
+                    <div class="flex items-center mt-3 ml-2">
+                        <div class="dot-flashing"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-4 md:px-8 md:pb-8 bg-gemini-bg/80 backdrop-blur-md">
+            <div class="max-w-3xl mx-auto relative group">
+                <div class="absolute inset-y-0 left-4 flex items-center pointer-events-none text-gemini-muted">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                </div>
+                <textarea 
+                    id="chat-input"
+                    rows="1"
+                    placeholder="Enter a prompt here"
+                    class="w-full bg-gemini-input hover:bg-gemini-hover focus:bg-gemini-hover transition-colors text-gemini-text rounded-[1.5rem] pl-12 pr-14 py-4 focus:outline-none resize-none overflow-hidden block"
+                    oninput="this.style.height = ''; this.style.height = this.scrollHeight + 'px'"
+                    onkeydown="handleEnter(event)"
+                ></textarea>
+                <button 
+                    id="send-btn"
+                    onclick="handleSend()"
+                    class="absolute bottom-3 right-3 p-2 bg-gemini-text text-gemini-bg rounded-full hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                </button>
+            </div>
+            <p class="text-center text-xs text-gray-500 mt-3">Universal AI can make mistakes. Check important info.</p>
+        </div>
+    </main>
+
+    <div id="settings-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-gemini-sidebar border border-gray-800 rounded-2xl w-full max-w-md p-6 shadow-2xl transform transition-all">
+            <h2 class="text-xl font-semibold mb-6 flex items-center gap-2">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                Settings
+            </h2>
+            
+            <div class="space-y-4 mb-8">
+                <div>
+                    <label class="block text-sm font-medium text-gemini-muted mb-1">OpenRouter API Key</label>
+                    <input type="password" id="input-api-key" class="w-full bg-gemini-bg border border-gray-700 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-blue-500" placeholder="sk-or-v1-...">
+                    <p class="text-xs text-gray-500 mt-1">Stored securely in your browser's Local Storage.</p>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gemini-muted mb-1">Custom Model Name</label>
+                    <input type="text" id="input-model-name" class="w-full bg-gemini-bg border border-gray-700 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-blue-500" placeholder="google/gemini-2.0-flash-exp:free">
+                    <p class="text-xs text-gray-500 mt-1">Default: google/gemini-2.0-flash-exp:free</p>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3">
+                <button onclick="closeSettings()" class="px-5 py-2 rounded-full hover:bg-gemini-hover transition-colors text-sm font-medium">Cancel</button>
+                <button onclick="saveSettings()" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-full transition-colors text-sm font-medium">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. State Management ---
+        const state = {
+            apiKey: localStorage.getItem('uai_apiKey') || '',
+            modelName: localStorage.getItem('uai_modelName') || 'google/gemini-2.0-flash-exp:free', // Default free tier model
+            chats: JSON.parse(localStorage.getItem('uai_chats')) || [],
+            activeChatId: localStorage.getItem('uai_activeChatId') || null,
+            isGenerating: false
+        };
+
+        // --- 2. Initialization ---
+        function init() {
+            // Configure Marked.js for safe rendering
+            marked.use({
+                breaks: true,
+                gfm: true
+            });
+
+            if (!state.activeChatId && state.chats.length > 0) {
+                state.activeChatId = state.chats[0].id;
+            }
+            
+            checkConfig();
+            renderSidebar();
+            renderChat();
+        }
+
+        function checkConfig() {
+            const warning = document.getElementById('missing-key-warning');
+            if (!state.apiKey) warning.classList.remove('hidden');
+            else warning.classList.add('hidden');
+        }
+
+        function saveState() {
+            localStorage.setItem('uai_apiKey', state.apiKey);
+            localStorage.setItem('uai_modelName', state.modelName);
+            localStorage.setItem('uai_chats', JSON.stringify(state.chats));
+            if (state.activeChatId) {
+                localStorage.setItem('uai_activeChatId', state.activeChatId);
+            }
+        }
+
+        // --- 3. UI Interactions ---
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('mobile-overlay');
+            sidebar.classList.toggle('-translate-x-full');
+            overlay.classList.toggle('hidden');
+        }
+
+        function openSettings() {
+            document.getElementById('input-api-key').value = state.apiKey;
+            document.getElementById('input-model-name').value = state.modelName;
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettings() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function saveSettings() {
+            state.apiKey = document.getElementById('input-api-key').value.trim();
+            const model = document.getElementById('input-model-name').value.trim();
+            state.modelName = model || 'google/gemini-2.0-flash-exp:free';
+            saveState();
+            checkConfig();
+            closeSettings();
+        }
+
+        function handleEnter(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSend();
+            }
+        }
+
+        // --- 4. Chat Logic ---
+        function generateId() {
+            return Date.now().toString(36) + Math.random().toString(36).substr(2);
+        }
+
+        function createNewChat() {
+            const newChat = { id: generateId(), title: 'New Chat', messages: [] };
+            state.chats.unshift(newChat);
+            state.activeChatId = newChat.id;
+            saveState();
+            renderSidebar();
+            renderChat();
+            
+            // Close mobile sidebar if open
+            if(window.innerWidth < 768) toggleSidebar();
+        }
+
+        function selectChat(id) {
+            state.activeChatId = id;
+            saveState();
+            renderSidebar();
+            renderChat();
+            if(window.innerWidth < 768) toggleSidebar();
+        }
+
+        function deleteChat(id, event) {
+            event.stopPropagation();
+            state.chats = state.chats.filter(c => c.id !== id);
+            if (state.activeChatId === id) {
+                state.activeChatId = state.chats.length > 0 ? state.chats[0].id : null;
+            }
+            saveState();
+            renderSidebar();
+            renderChat();
+        }
+
+        function getActiveChat() {
+            return state.chats.find(c => c.id === state.activeChatId);
+        }
+
+        async function handleSend() {
+            const inputEl = document.getElementById('chat-input');
+            const text = inputEl.value.trim();
+            
+            if (!text || state.isGenerating) return;
+            if (!state.apiKey) {
+                openSettings();
+                return;
